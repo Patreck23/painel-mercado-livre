@@ -30,7 +30,7 @@ export function createMercadoLivre({env,base,crypto,send,shell,fetcher=fetch,clo
  async function renew(){if(session.expiresAt>clock()+60000)return session;if(!refreshing)refreshing=token({grant_type:'refresh_token',refresh_token:session.refresh_token}).then(s=>{session=s;sessionStore.set(s);return s;}).finally(()=>refreshing=null);return refreshing;}
  async function read(path){await renew();const response=await apiFetch('https://api.mercadolibre.com/'+path,{headers:{Authorization:'Bearer '+session.access_token,Accept:'application/json'},signal:AbortSignal.timeout(20000)},'read');if(!response.ok)throw Error('ml_read_'+response.status);return json(response,'read');}
  const finance=createMLFinance({state,read,seller:()=>session?.user_id||state.get('ml-user')?.user?.id,schedule,clock});
- const competitors=createCompetitors({state,read,crypto,clock});
+ const competitors=createCompetitors({state,read,crypto,fetcher,clock});
  const analytics=createMLAnalytics({state,read,schedule,clock});
  const research=createQualityResearch({state,read,ai:env.AI,schedule,clock});analytics.research=research;
  const wrap=content=>shell(content,{title:'Mercado Livre',active:'ml',refresh:0}).replace('● Bling conectado','Bling · conexão separada');

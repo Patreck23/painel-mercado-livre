@@ -3,11 +3,31 @@
   "name": "painel-mercado-livre",
   "main": "cloudflare/worker.mjs",
   "compatibility_date": "2026-11-03",
-  "compatibility_flags": ["nodejs_compat"],
+  "compatibility_flags": [
+    "nodejs_compat"
+  ],
   "workers_dev": true,
-  "ai": {"binding": "AI"},
-  "durable_objects": {
-    "bindings": [{"name": "DASHBOARD", "class_name": "CasaNissiDashboard"}]
+  "ai": {
+    "binding": "AI"
   },
-  "migrations": [{"tag": "v1", "new_sqlite_classes": ["CasaNissiDashboard"]}]
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "DASHBOARD",
+        "class_name": "CasaNissiDashboard"
+      }
+    ],
+    "code_update_strategy": {
+      "mode": "deferred",
+      "max_delay": 30
+    }
+  },
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": [
+        "CasaNissiDashboard"
+      ]
+    }
+  ]
 }
