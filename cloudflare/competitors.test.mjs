@@ -10,10 +10,10 @@ test('listing parser accepts real listing identifiers and rejects arbitrary URLs
  assert.equal(listingId('MLB123456'),OWN);assert.equal(listingId('https://produto.mercadolivre.com.br/MLB-123456-produto'),OWN);
  for(const value of ['https://evil.example/MLB-123456','http://produto.mercadolivre.com.br/MLB-123456','https://www.mercadolivre.com.br/p/MLB123456','https://www.mercadolivre.com.br/up/MLBU123456','http://127.0.0.1/MLB-123456'])assert.throws(()=>listingId(value));
 });
-test('catalog winner and chosen competitors use at most two requests and are cached across restart',async()=>{
+test('catalog winner and chosen competitors use at most three requests and are cached across restart',async()=>{
  const state=fixture(),crypto=vault('test');let calls=[];const read=async p=>{calls.push(p);if(p.includes('price_to_win'))return {status:'competing',current_price:100,currency_id:'BRL',winner:{item_id:WIN,price:90,currency_id:'BRL'},boosts:[]};const ids=new URLSearchParams(p.split('?')[1]).get('ids').split(',');return ids.map(id=>({code:200,body:item(id,id===OWN?100:90,id===OWN?1:2)}));};
- let c=createCompetitors({state,crypto,read,clock:()=>now});c.save(OWN,OTHER);let r=await c.load(OWN);assert.equal(r.rows.length,2);assert.equal(r.rows[0].difference,-10);assert.equal(calls.length,2);
- c=createCompetitors({state,crypto,read,clock:()=>now+1000});await c.load(OWN);await c.load(OWN,{force:true});assert.equal(calls.length,2);const html=c.render(r,new URL('https://example/mercado-livre?inicio=2026-10-01&fim=2026-10-31&produto='+OWN+'&concorrentes=1'));assert.ok(html.includes('Concorrentes do seu produto'));assert.ok(html.includes('Concorrente &lt;script&gt;'));assert.ok(!html.includes('<script>'));assert.ok(html.includes('inicio=2026-10-01'));assert.ok(html.includes('API oficial'));
+ let c=createCompetitors({state,crypto,read,clock:()=>now});c.save(OWN,OTHER);let r=await c.load(OWN);assert.equal(r.rows.length,2);assert.equal(r.rows[0].difference,-10);assert.equal(calls.length,3);
+ c=createCompetitors({state,crypto,read,clock:()=>now+1000});await c.load(OWN);await c.load(OWN,{force:true});assert.equal(calls.length,3);const html=c.render(r,new URL('https://example/mercado-livre?inicio=2026-10-01&fim=2026-10-31&produto='+OWN+'&concorrentes=1'));assert.ok(html.includes('Concorrentes do seu produto'));assert.ok(html.includes('Concorrente &lt;script&gt;'));assert.ok(!html.includes('<script>'));assert.ok(html.includes('inicio=2026-10-01'));assert.ok(html.includes('API oficial'));
 });
 test('non-catalog products allow manual comparison without a catalog API request; own listings and foreign prices are not compared',async()=>{
  const state=fixture(false),read=async p=>{assert.ok(!p.includes('price_to_win'));return [{code:200,body:item(OWN,100,1)},{code:200,body:item(OTHER,80,1)},{code:200,body:{...item(WIN,20),currency_id:'USD'}}];},c=createCompetitors({state,read,crypto:vault('test'),clock:()=>now});c.save(OWN,[OTHER,WIN].join('\n'));const r=await c.load(OWN);assert.equal(r.rows[0].self,true);assert.equal(r.rows[0].available,false);assert.equal(r.rows[1].difference,null);assert.throws(()=>c.save(OWN,OWN));assert.throws(()=>c.save(OWN,Array(6).fill(OTHER).join('\n')));
@@ -32,4 +32,10 @@ test('comparison routes require a saved own item and signed mutation ticket; sam
  const saved=await request(app,'/mercado-livre/concorrentes',{method:'POST',body:payload});assert.equal(saved.status,303);assert.ok(saved.h.Location.includes('inicio=2026-10-01'));assert.deepEqual(state.get('ml-competitor-settings:'+OWN).ids,[OTHER]);
  assert.equal((await request(app,'/mercado-livre/concorrentes',{method:'POST',body:new URLSearchParams({id:OWN,ticket:'fake',action:'save',list:WIN}).toString()})).status,403);
  assert.equal((await request(app,'/mercado-livre?produto=MLB111111&concorrentes=1')).status,404);
+});
+
+test('automatic keyword search preserves relevance order, excludes own seller, deduplicates and saves the first five',async()=>{
+ const state=fixture(false);let requests=[];const ids=['MLB111111','MLB222222','MLB333333','MLB444444','MLB555555','MLB666666'];
+ const c=createCompetitors({state,crypto:vault('test'),clock:()=>now,read:async p=>{requests.push(p);if(p.startsWith('sites/MLB/search?'))return {results:[item(OWN,100,1),item('MLB999999',90,1),...ids.map((id,i)=>item(id,90+i)),item(ids[0],90)]};return [{code:200,body:item(OWN,100,1)}];}});
+ const r=await c.load(OWN);assert.equal(r.searchCount,5);assert.deepEqual(r.rows.filter(v=>v.automatic).map(v=>v.id),ids.slice(0,5));assert.equal(r.rows[0].rank,3);assert.equal(r.rows[0].difference,-10);assert.ok(requests[0].includes('q=Produto'));await c.load(OWN);assert.equal(requests.length,2);assert.ok(c.render(r,new URL('https://example/mercado-livre')).includes('Palavras-chave pesquisadas'));
 });

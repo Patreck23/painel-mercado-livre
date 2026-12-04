@@ -62,7 +62,7 @@ export function createMercadoLivre({env,base,crypto,send,shell,fetcher=fetch,clo
     }
     if(focused){try{await analytics.focusVisits(period(url.searchParams,clock()),focused);}catch{}}
     const output=renderML({analytics,url,user:userCache.user,clock});
-    if(!focused){try{const range=period(url.searchParams,clock());if(url.searchParams.get('financeiro')==='1')finance.queue(range);const panel=renderFinance(finance.view(range),url);output.body=output.body.replace('<div class="ml-section"><h2>Seus produtos no Mercado Livre</h2>',panel+'<div class="ml-section"><h2>Seus produtos no Mercado Livre</h2>');if(finance.pending())output.refresh=60;}catch{}}
+    if(!focused){try{const range=period(url.searchParams,clock());finance.queue(range);const panel=renderFinance(finance.view(range),url);output.body=output.body.replace('<div class="ml-section"><h2>Seus produtos no Mercado Livre</h2>',panel+'<div class="ml-section"><h2>Seus produtos no Mercado Livre</h2>');if(finance.pending())output.refresh=60;}catch{}}
     send(res,200,shell(output.body,{title:'Mercado Livre',active:'ml',refresh:output.refresh}).replace('● Bling conectado','Mercado Livre conectado').replace('Casa Nissi · Bling','Casa Nissi · Mercado Livre'),{'Set-Cookie':cookie(session)});return true;
    }
    if(!configured()){send(res,503,wrap('<h1>Configure as credenciais primeiro</h1><p><a href="/mercado-livre">Voltar à configuração</a></p>'));return true;}

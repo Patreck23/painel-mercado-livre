@@ -13,5 +13,10 @@ test('missing charges, missing totals, other-period shipments and non-BRL orders
 });
 test('cost queue deduplicates shipment reads, uses only the actual seller cost and reuses its persistent cache',async()=>{
  const state=memory();state.put('ml-order:1',order('1'));state.put('ml-order:2',order('2'));let calls=0;const args={state,seller:()=>9,clock:()=>100000000, schedule:()=>{},read:async p=>{calls++;assert.equal(p,'shipments/SHIP/costs');return {receiver:{cost:80},senders:[{user_id:8,cost:99},{user_id:9,cost:25}]};}};let f=createMLFinance(args);f.queue(range);f.queue(range);await f.tick();assert.equal(calls,1);assert.equal(f.view(range).summary.estimatedNet,135);f=createMLFinance(args);f.queue(range);await f.tick();assert.equal(calls,1);
- const html=renderFinance(f.view(range),new URL('https://example/mercado-livre?inicio=2026-10-01&fim=2026-10-31'));assert.ok(html.includes('Descontos do ML'));assert.ok(html.includes('Valor efetivo estimado'));assert.ok(html.includes('não um repasse confirmado'));assert.ok(html.includes('Frete pago pela loja'));
+ const html=renderFinance(f.view(range),new URL('https://example/mercado-livre?inicio=2026-10-01&fim=2026-10-31'));assert.ok(html.includes('Tarifas + frete da loja'));assert.ok(html.includes('Valor efetivo estimado'));assert.ok(html.includes('não um repasse confirmado'));assert.ok(html.includes('Frete pago pela loja'));
+});
+
+test('automatic conference hydrates only incomplete paid orders and persists progress across restarts',async()=>{
+ const state=memory();state.put('ml-order:1',order('1',{items:[{qty:2,fee:null}]}));let calls=[];const f=createMLFinance({state,seller:()=>9,clock:()=>100000000,schedule:()=>{},read:async p=>{calls.push(p);if(p==='orders/1')return {id:1,status:'paid',currency_id:'BRL',date_created:'2026-10-10T12:00:00Z',total_amount:100,shipping:{id:'SHIP'},order_items:[{item:{id:'MLB123456'},quantity:2,unit_price:50,sale_fee:10}]};return {senders:[{user_id:9,cost:25}],receiver:{cost:80}};}});
+ f.queue(range);await f.tick();assert.equal(f.view(range).summary.estimatedNet,55);f.queue(range);await f.tick();assert.deepEqual(calls,['orders/1','shipments/SHIP/costs']);
 });
