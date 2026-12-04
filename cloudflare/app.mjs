@@ -110,7 +110,7 @@ export function createApp({env=process.env,fetcher:transport=fetch,clock=()=>Dat
       for(const [k,v] of pendingStates)if(v<=clock())pendingStates.delete(k);
       for(const [k,v] of renewals)if(v.until<=clock())renewals.delete(k);
       const url=new URL(req.url,'http://localhost'),path=url.pathname;
-      if(path==='/health'&&['GET','HEAD'].includes(req.method))return send(res,200,req.method==='HEAD'?'':JSON.stringify({service:'casa-nissi-bling',status:'ok',version:'2.2.0-cloudflare'}),{'Content-Type':'application/json'});
+      if(path==='/health'&&['GET','HEAD'].includes(req.method))return send(res,200,req.method==='HEAD'?'':JSON.stringify({service:'casa-nissi-bling',status:'ok',version:'2.3.0-cloudflare'}),{'Content-Type':'application/json'});
       if(!['GET','POST'].includes(req.method))return send(res,405,'Método não permitido',{Allow:'GET, POST'});
       if(path==='/atualizar'&&req.method==='POST'){
        if(req.headers['sec-fetch-site']==='cross-site')return send(res,403,'Abra o painel diretamente para atualizar.');
@@ -265,3 +265,4 @@ export function createApp({env=process.env,fetcher:transport=fetch,clock=()=>Dat
   wrapped.alarm=async()=>{const ordinary=ordinaryPending();if(monthly.pending()&&(monthlyTurn||!ordinary)){monthlyTurn=false;await monthly.tick();}else{monthlyTurn=true;await mercadoLivre.alarm();await analytics.tick();await blingCards.tick();}if(monthly.pending()||ordinaryPending())schedule(clock()+5000);};
   return wrapped;
 }
+
