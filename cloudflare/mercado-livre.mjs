@@ -58,7 +58,7 @@ export function createMercadoLivre({env,base,crypto,send,shell,fetcher=fetch,clo
     if(!userCache||clock()-userCache.updated>=86400000){const user=await read('users/me');userCache={user:{id:user.id,nickname:user.nickname,site_id:user.site_id},updated:clock()};state.put('ml-user',userCache);}
     const focused=url.searchParams.get('produto');
     if(focused&&url.searchParams.get('concorrentes')==='1'){
-     try{const report=await competitors.load(focused);send(res,200,shell(competitors.render(report,url),{title:'Concorrentes · Mercado Livre',active:'ml',refresh:0}).replace('● Bling conectado','Mercado Livre conectado').replace('Casa Nissi · Bling','Casa Nissi · Mercado Livre'));}catch{send(res,404,wrap('<h1>Produto não encontrado para comparação</h1><p>Abra a opção Ver concorrentes em um dos produtos já salvos da sua conta.</p><a href="/mercado-livre">Voltar aos produtos</a>'));}return true;
+     const item=state.get('ml-item:'+focused)?.item;if(!item){send(res,404,wrap('<h1>Produto não encontrado</h1><a href="/mercado-livre">Voltar aos produtos</a>'));return true;}send(res,303,'',{Location:'https://lista.mercadolivre.com.br/'+encodeURIComponent(String(item.title||'').trim().toLowerCase().replace(/\s+/g,'-'))});return true;
     }
     if(focused){try{await analytics.focusVisits(period(url.searchParams,clock()),focused);}catch{}}
     const output=renderML({analytics,url,user:userCache.user,clock});

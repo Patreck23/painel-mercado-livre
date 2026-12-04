@@ -25,13 +25,10 @@ test('a catalog winner equal to own listing is never presented as a competitor',
  const state=fixture(),c=createCompetitors({state,crypto:vault('test'),clock:()=>now,read:async p=>p.includes('price_to_win')?{status:'winning',current_price:100,currency_id:'BRL',winner:{item_id:OWN,price:100,currency_id:'BRL'}}:[{code:200,body:item(OWN,100,1)}]});assert.equal((await c.load(OWN)).rows.length,0);
 });
 const request=async(app,url,{method='GET',body='',headers={}}={})=>{let status,h,html;await app({url,method,headers,async *[Symbol.asyncIterator](){if(body)yield body;}},{writeHead(s,v){status=s;h=v;},end(v){html=v;}});return {status,h,html};};
-test('comparison routes require a saved own item and signed mutation ticket; same-origin redirect and filters survive save',async()=>{
- const state=fixture(false),crypto=vault('secret');state.put('ml-session',crypto.encrypt({kind:'mercado-livre',access_token:'test',refresh_token:'refresh',user_id:1,expiresAt:now+3600000,sessionExpires:now+86400000}));
- const app=createApp({state,env:{SESSION_SECRET:'secret',ML_CLIENT_ID:'id',ML_CLIENT_SECRET:'secret',APP_BASE_URL:'https://example.workers.dev'},clock:()=>now,schedule:()=>{},fetcher:async()=>({ok:true,json:async()=>[{code:200,body:item(OWN,100,1)}]})}),url='/mercado-livre?produto='+OWN+'&concorrentes=1&inicio=2026-10-01&fim=2026-10-31';const page=await request(app,url);assert.equal(page.status,200);assert.ok(page.html.includes('Concorrentes do seu produto'));const ticket=page.html.match(/action="\/mercado-livre\/concorrentes"><input type="hidden" name="ticket" value="([^"]+)"/)[1];
- const payload=new URLSearchParams({id:OWN,ticket,list:OTHER,action:'save',return:url}).toString();assert.equal((await request(app,'/mercado-livre/concorrentes',{method:'POST',body:payload,headers:{'sec-fetch-site':'cross-site'}})).status,403);
- const saved=await request(app,'/mercado-livre/concorrentes',{method:'POST',body:payload});assert.equal(saved.status,303);assert.ok(saved.h.Location.includes('inicio=2026-10-01'));assert.deepEqual(state.get('ml-competitor-settings:'+OWN).ids,[OTHER]);
- assert.equal((await request(app,'/mercado-livre/concorrentes',{method:'POST',body:new URLSearchParams({id:OWN,ticket:'fake',action:'save',list:WIN}).toString()})).status,403);
- assert.equal((await request(app,'/mercado-livre?produto=MLB111111&concorrentes=1')).status,404);
+test('legacy comparison URL opens the public keyword search without a competitor API request',async()=>{
+ const state=fixture(false),crypto=vault('secret');state.put('ml-session',crypto.encrypt({kind:'mercado-livre',access_token:'test',refresh_token:'refresh',user_id:1,expiresAt:now+3600000,sessionExpires:now+86400000}));let calls=0;
+ const app=createApp({state,env:{SESSION_SECRET:'secret',ML_CLIENT_ID:'id',ML_CLIENT_SECRET:'secret',APP_BASE_URL:'https://example.workers.dev'},clock:()=>now,schedule:()=>{},fetcher:async()=>{calls++;throw Error('unexpected');}});
+ const page=await request(app,'/mercado-livre?produto='+OWN+'&concorrentes=1');assert.equal(page.status,303);assert.ok(page.h.Location.startsWith('https://lista.mercadolivre.com.br/'));assert.equal(calls,0);assert.equal((await request(app,'/mercado-livre?produto=MLB111111&concorrentes=1')).status,404);
 });
 
 test('automatic keyword search preserves relevance order, excludes own seller, deduplicates and saves the first five',async()=>{
