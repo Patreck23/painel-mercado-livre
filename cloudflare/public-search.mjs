@@ -17,6 +17,6 @@ export function parseSearchHTML(html){
 export async function publicSearch({fetcher,keywords}){
  let target='https://lista.mercadolivre.com.br/'+encodeURIComponent(keywords.toLowerCase().replace(/\s+/g,'-'));
  let response=await fetcher(target,{redirect:'manual',headers:{Accept:'text/html'},signal:AbortSignal.timeout(20000)});
- if([301,302,303,307,308].includes(response.status)){const next=new URL(response.headers.get('location')||'',target);if(next.origin!=='https://lista.mercadolivre.com.br')throw Error('public_search_redirect');target=next.href;response=await fetcher(target,{redirect:'manual',headers:{Accept:'text/html'},signal:AbortSignal.timeout(20000)});}
+ if([301,302,303,307,308].includes(response.status)){const next=new URL(response.headers.get('location')||'',target);if(/\/(?:jms|login|account-verification|security|auth)(?:\/|$)/i.test(next.pathname))throw Error('public_search_requires_login');if(next.protocol!=='https:'||!['lista.mercadolivre.com.br','www.mercadolivre.com.br'].includes(next.hostname))throw Error('public_search_redirect_'+next.hostname.replace(/[^a-z0-9.]/gi,''));target=next.href;response=await fetcher(target,{redirect:'manual',headers:{Accept:'text/html'},signal:AbortSignal.timeout(20000)});}
  if(!response.ok)throw Error('public_search_http_'+response.status);const html=await response.text();if(html.length>8000000)throw Error('public_search_size');const results=parseSearchHTML(html);if(!results.length)throw Error('public_search_no_cards');return {results,url:target};
 }

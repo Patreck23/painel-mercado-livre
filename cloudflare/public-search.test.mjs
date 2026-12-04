@@ -15,3 +15,7 @@ test('when API search is denied, public results fill the first five competitor s
  const c=createCompetitors({state,clock:()=>100000000,crypto:vault('test'),read:async p=>{if(p.startsWith('sites/'))throw Error('ml_read_403');return [{status_code:200,body:{id:'MLB123456',seller_id:9,price:65,currency_id:'BRL'}}];},fetcher:async()=>{fetches++;return {ok:true,status:200,text:async()=>['MLB123456','MLB111111','MLB222222','MLB333333','MLB444444','MLB555555','MLB666666'].map(id=>card(id)).join('')};}});
  const r=await c.load('MLB123456');assert.equal(r.searchCount,5);assert.equal(r.searchReason,null);assert.equal(r.rows.filter(v=>v.automatic).length,5);assert.ok(Math.abs(r.rows[0].difference+5.95)<0.000001);assert.equal(r.rows[0].rank,2);assert.equal(r.searchSource,'Listagem pública do Mercado Livre');await c.load('MLB123456');assert.equal(fetches,1);assert.ok(c.render(r,new URL('https://example/mercado-livre')).includes('Listagem pública'));
 });
+
+test('public search stops before following an authentication redirect',async()=>{
+ let calls=0;await assert.rejects(publicSearch({keywords:'Produto',fetcher:async()=>{calls++;return {status:302,ok:false,headers:new Headers({location:'https://www.mercadolivre.com/jms/mlb/lgz/login?go=private'})};}}),/requires_login/);assert.equal(calls,1);
+});
