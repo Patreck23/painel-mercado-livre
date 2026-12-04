@@ -18,5 +18,5 @@ test('cost queue deduplicates shipment reads, uses only the actual seller cost a
 
 test('automatic conference hydrates only incomplete paid orders and persists progress across restarts',async()=>{
  const state=memory();state.put('ml-order:1',order('1',{items:[{qty:2,fee:null}]}));let calls=[];const f=createMLFinance({state,seller:()=>9,clock:()=>100000000,schedule:()=>{},read:async p=>{calls.push(p);if(p==='orders/1')return {id:1,status:'paid',currency_id:'BRL',date_created:'2026-10-10T12:00:00Z',total_amount:100,shipping:{id:'SHIP'},order_items:[{item:{id:'MLB123456'},quantity:2,unit_price:50,sale_fee:10}]};return {senders:[{user_id:9,cost:25}],receiver:{cost:80}};}});
- f.queue(range);await f.tick();assert.equal(f.view(range).summary.estimatedNet,55);f.queue(range);await f.tick();assert.deepEqual(calls,['orders/1','shipments/SHIP/costs']);
+ f.queue(range);await f.tick();assert.equal(f.view(range).summary.estimatedNet,55);const saved=state.get('ml-order:1');state.put('ml-order:1',{...saved,items:saved.items.map(i=>({...i,fee:null}))});f.queue(range);await f.tick();assert.deepEqual(calls,['orders/1','shipments/SHIP/costs']);assert.equal(f.view(range).summary.estimatedNet,55);
 });
